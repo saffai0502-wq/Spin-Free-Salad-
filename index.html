@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>🎡 วงล้อสุ่มรางวัล</title>
+<style>
+  body { text-align:center; font-family: Arial; }
+  canvas { margin:20px auto; display:block; background:#fff; }
+  button { padding:10px 20px; font-size:18px; margin-top:10px; }
+  #result { margin-top:15px; font-size:20px; }
+</style>
+</head>
+<body>
+<h2>🎡 วงล้อสุ่มรางวัล 🎉</h2>
+<p>สิทธิ์ของคุณ: <span id="chances">0</span></p>
+<input type="number" id="buy" placeholder="กรอกจำนวนเงินซื้อ (บาท)">
+<button onclick="addChances()">เพิ่มสิทธิ์</button>
+<canvas id="wheel" width="400" height="400"></canvas>
+<button onclick="spin()">หมุนวงล้อ</button>
+<div id="result"></div>
+
+<script>
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const radius = 200;
+
+// โหลดสิทธิ์จาก LocalStorage
+let chances = parseInt(localStorage.getItem("chances") || 0);
+let spins = parseInt(localStorage.getItem("spins") || 0);
+document.getElementById("chances").textContent = chances;
+
+// รางวัลและน้ำหนัก
+function getPrizes(){
+  let prizes = [
+    {name:"สลัดฟรี 1 รายการ", weight:1, color:"#FF9999"},
+    {name:"ส่วนลด 20 บาท", weight:3, color:"#FFCC99"},
+    {name:"ส่วนลด 10 บาท", weight:3, color:"#FFFF99"},
+    {name:"น้ำสลัดฟรี 1 กระปุก", weight:1, color:"#99FF99"},
+  ];
+  // เพิ่มไม่ได้รางวัล 35 ชิ้น
+  for(let i=0;i<35;i++){
+    prizes.push({name:"❌ ไม่ถูกรางวัล", weight:1, color:"#CCCCCC"});
+  }
+  // เพิ่มแจ็คพอตถ้าหมุนครบ 100 ครั้ง
+  if(spins >=100) prizes.push({name:"🎰 แจ็คพอต ฟรีทุกเมนู", weight:1, color:"#FFD700"});
+  return prizes;
+}
+
+// ฟังก์ชันวาดวงล้อ
+function drawWheel(rotation=0){
+  let prizes = getPrizes();
+  let totalWeight = prizes.reduce((sum,p)=>sum+p.weight,0);
+  let startAngle = rotation;
+  for(let p of prizes){
+    let sliceAngle = (p.weight/totalWeight)*2*Math.PI;
+    ctx.beginPath();
+    ctx.moveTo(radius,radius);
+    ctx.arc(radius,radius,radius,startAngle,startAngle+sliceAngle);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    ctx.save();
+    ctx.translate(radius,radius);
+    ctx.rotate(startAngle + sliceAngle/2);
+    ctx.fillStyle="#000";
+    ctx.textAlign="right";
+    ctx.font="14px Arial";
+    ctx.fillText(p.name, radius-10,5);
+    ctx.restore();
+    startAngle += sliceAngle;
+  }
+}
+
+// เพิ่มสิทธิ์ตามจำนวนเงิน
+function addChances(){
+  let amount = parseInt(document.getElementById("buy").value);
+  if(!amount || amount<50){ alert("กรอกจำนวนเงิน ≥ 50 บาท"); return; }
+  let extra = Math.floor(amount/50);
+  chances += extra;
+  localStorage.setItem("chances", chances);
+  document.getElementById("chances").textContent = chances;
+  alert(`คุณได้เพิ่มสิทธิ์ ${extra} ครั้ง`);
+}
+
+drawWheel();
+
+// ฟังก์ชันหมุนวงล้อ
+function spin(){
+  if(chances<=0){ alert("❌ สิทธิ์หมดแล้ว"); return; }
+  chances--;
+  localStorage.setItem("chances", chances);
+  document.getElementById("chances").textContent = chances;
+  spins++;
+  localStorage.setItem("spins", spins);
+
+  let prizes = getPrizes();
+  let totalWeight = prizes.reduce((sum,p)=>sum+p.weight,0);
+  let rand = Math.random()*totalWeight;
+  let current=0;
+  let result;
+  for(let p of prizes){
+    current += p.weight;
+    if(rand < current){ result=p; break;}
+  }
+
+  // หมุนวงล้อกราฟิก
+  let rotation=0;
+  const sliceAngle = (result.weight/totalWeight)*2*Math.PI;
+  const targetAngle = Math.random()*sliceAngle + 2*Math.PI*5; // หมุนหลายรอบก่อนหยุด
+  let start=null;
+
+  function animate(timestamp){
+    if(!start) start = timestamp;
+    let progress = timestamp - start;
+    let angle = Math.min(progress/5, targetAngle);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawWheel(angle);
+    if(angle < targetAngle) requestAnimationFrame(animate);
+    else document.getElementById("result").innerHTML = `<h3>ผลลัพธ์: ${result.name}</h3>`;
+  }
+  requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>
